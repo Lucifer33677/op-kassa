@@ -347,10 +347,10 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-            <input type="text" id="refundReceiptSearchInput" placeholder="Например: 15 или Иванов..." class="w-full px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-800 text-xs font-bold focus:outline-none focus:border-rose-500" />
-            <select id="refundLinkedReceipt" class="w-full px-3 py-2.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-800 text-xs font-bold"></select>
-            <p id="refundLinkedInfoHint" class="text-[11px] text-rose-700 dark:text-rose-300">Данные подставятся автоматически</p>
-            <p id="refundRemainingHint" class="text-[11px] font-bold text-rose-900 dark:text-rose-200"></p>
+        <section class="bg-white/95 dark:bg-slate-900/95 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-lg space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Внесения</h3>
+            <span id="directorDepositsCount" class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">0</span>
           </div>
           <div id="directorDepositsHistoryList" class="divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto text-xs"></div>
         </section>
@@ -642,6 +642,7 @@
           <input type="text" id="refundReceiptSearchInput" placeholder="Например: 15 или Иванов..." class="w-full px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-800 text-xs font-bold focus:outline-none focus:border-rose-500" />
           <select id="refundLinkedReceipt" class="w-full px-3 py-2.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-800 text-xs font-bold"></select>
           <p id="refundLinkedInfoHint" class="text-[11px] text-rose-700 dark:text-rose-300">Данные подставятся автоматически</p>
+          <p id="refundRemainingHint" class="text-[11px] font-bold text-rose-900 dark:text-rose-200"></p>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -1185,21 +1186,118 @@
         const rateToKzt = appState.rates[currency] || 1;
         const amountKzt = amount * rateToKzt;
         return {
-          amountKzt: Number(amountKzt.toFixed(2)),
-          amountUsd: Number((amountKzt / (appState.rates['усд'] || 500)).toFixed(2)),
-          amountEur: Number((amountKzt / (appState.rates['евро'] || 540)).toFixed(2)),
-          amountRub: Number((amountKzt / (appState.rates['руб'] || 5.2)).toFixed(2))
+          amountKzt: amountKzt,
+          amountUsd: amountKzt / (appState.rates['усд'] || 500),
+          amountEur: amountKzt / (appState.rates['евро'] || 540),
+          amountRub: amountKzt / (appState.rates['руб'] || 5.2)
         };
       }
 
-      function getCompanyById(id) {
-        return appState.companies.find(function (c) { return c.id === id; }) || appState.companies[0];
+      function getCompanyById(companyId) {
+        return appState.companies.find(function (c) { return c.id === companyId; }) || appState.companies[0] || { id: 'comp-1', name: 'Компания', bin: '', phone: '', logoPreset: 'globe', customLogoUrl: '' };
+      }
+
+      function syncCompanyWithSelectedManager() {
+        const sellerSel = document.getElementById('paySeller');
+        const compSel = document.getElementById('payCompany');
+        if (!sellerSel || !compSel) return;
+        const opt = sellerSel.options[sellerSel.selectedIndex];
+        const compId = opt ? opt.getAttribute('data-company-id') : '';
+        if (compId && Array.from(compSel.options).some(function (o) { return o.value === compId; })) {
+          compSel.value = compId;
+        }
+        const preview = document.getElementById('payCompanyLogoPreview');
+        if (preview) preview.innerHTML = renderCompanyLogoHtml(getCompanyById(compSel.value), 'w-10 h-10');
+      }
+
+      function getRefundedAmountForReceipt(receiptNo) {
+        if (!receiptNo) return 0;
+        const target = String(receiptNo);
+        return appState.transactions.reduce(function (sum, t) {
+          if (t.type === 'Возврат' && String(t.refundOfReceiptNo || '') === target) {
+            return sum + (Number(t.amount) || 0);
+          }
+          return sum;
+        }, 0);
+      }
+
+      function populateRefundReceiptSelect(searchQuery) {
+        const sel = document.getElementById('refundLinkedReceipt');
+        const hint = document.getElementById('refundLinkedInfoHint');
+        const remHint = document.getElementById('refundRemainingHint');
+        if (!sel) return;
+        const q = String(searchQuery || '').toLowerCase().trim();
+        const payments = appState.transactions.filter(function (t) {
+          if (t.type !== 'Оплата клиента') return false;
+          if (!q) return true;
+          return [t.receiptNo, t.clientName, t.phone, t.manager, t.destination].join(' ').toLowerCase().indexOf(q) !== -1;
+        });
+        if (!payments.length) {
+          sel.innerHTML = '<option value="">— Оплат не найдено —</option>';
+          if (hint) hint.textContent = 'Выберите чек или введите сумму вручную';
+          if (remHint) remHint.textContent = '';
+          return;
+        }
+        sel.innerHTML = '<option value="">— Без привязки к чеку —</option>' + payments.map(function (t) {
+          const refunded = getRefundedAmountForReceipt(t.receiptNo);
+          const rem = Math.max(0, Number(((Number(t.amount) || 0) - refunded).toFixed(2)));
+          return '<option value="' + escapeHtml(t.id) + '">№ ' + escapeHtml(String(t.receiptNo || '—')) + ' • ' + escapeHtml(t.clientName || 'Клиент') + ' • ' + formatNum(t.amount) + ' ' + (WALLET_SYMBOLS[t.wallet] || '') + (t.receiptNo ? ' (остаток: ' + formatNum(rem) + ')' : '') + '</option>';
+        }).join('');
+        applySelectedRefundReceipt();
+      }
+
+      function applySelectedRefundReceipt() {
+        const sel = document.getElementById('refundLinkedReceipt');
+        const hint = document.getElementById('refundLinkedInfoHint');
+        const remHint = document.getElementById('refundRemainingHint');
+        if (!sel) return;
+        const tx = appState.transactions.find(function (t) { return t.id === sel.value; });
+        if (!tx) {
+          if (hint) hint.textContent = 'Данные подставятся автоматически';
+          if (remHint) remHint.textContent = '';
+          return;
+        }
+        const walletSel = document.getElementById('refundWallet');
+        const amtInp = document.getElementById('refundAmount');
+        const refunded = getRefundedAmountForReceipt(tx.receiptNo);
+        const rem = Math.max(0, Number(((Number(tx.amount) || 0) - refunded).toFixed(2)));
+        if (walletSel && tx.wallet) walletSel.value = tx.wallet;
+        if (amtInp && rem > 0) amtInp.value = String(rem);
+        if (hint) hint.textContent = 'Чек №' + (tx.receiptNo || '—') + ' • ' + (tx.clientName || 'Клиент') + ' • ' + (tx.manager || '');
+        if (remHint) remHint.textContent = tx.receiptNo ? ('Возвращено: ' + formatNum(refunded) + ' • Доступно к возврату: ' + formatNum(rem) + ' ' + (WALLET_SYMBOLS[tx.wallet] || '')) : '';
+      }
+
+      function renderDirectorIncassoHistory() {
+        const depBox = document.getElementById('directorDepositsHistoryList');
+        const incBox = document.getElementById('directorIncassoHistoryList');
+        const depCount = document.getElementById('directorDepositsCount');
+        const incCount = document.getElementById('directorIncassoCount');
+        if (!depBox || !incBox) return;
+
+        const deposits = appState.transactions.filter(function (t) { return t.type === 'Внесение в кассу'; });
+        const incassos = appState.transactions.filter(function (t) { return t.type === 'Инкассация'; });
+        if (depCount) depCount.textContent = String(deposits.length);
+        if (incCount) incCount.textContent = String(incassos.length);
+
+        depBox.innerHTML = deposits.length ? deposits.map(function (t) {
+          return '<div class="py-2.5 flex items-center justify-between gap-2">' +
+            '<div><div class="font-bold text-emerald-600 dark:text-emerald-400">+' + formatNum(t.amount) + ' ' + (WALLET_SYMBOLS[t.wallet] || '') + '</div>' +
+            '<div class="text-[11px] text-slate-500">' + escapeHtml(t.date) + (t.comment ? ' • ' + escapeHtml(t.comment) : '') + '</div></div>' +
+            '<span class="text-[11px] font-semibold text-slate-400">' + escapeHtml(t.manager || '') + '</span></div>';
+        }).join('') : '<div class="py-6 text-center text-slate-400">Внесений пока нет</div>';
+
+        incBox.innerHTML = incassos.length ? incassos.map(function (t) {
+          return '<div class="py-2.5 flex items-center justify-between gap-2">' +
+            '<div><div class="font-bold text-amber-600 dark:text-amber-400">−' + formatNum(t.amount) + ' ' + (WALLET_SYMBOLS[t.wallet] || '') + '</div>' +
+            '<div class="text-[11px] text-slate-500">' + escapeHtml(t.date) + (t.collector ? ' • ' + escapeHtml(t.collector) : '') + '</div></div>' +
+            '<span class="text-[11px] font-semibold text-slate-400">' + escapeHtml(t.comment || '') + '</span></div>';
+        }).join('') : '<div class="py-6 text-center text-slate-400">Инкассаций пока нет</div>';
       }
 
       function renderCompanyLogoHtml(company, sizeClass) {
         if (!sizeClass) sizeClass = 'w-10 h-10';
         if (company && company.customLogoUrl) {
-          return '<img src="' + escapeHtml(company.customLogoUrl) + '" alt="' + escapeHtml(company.name) + '" class="' + sizeClass + ' object-contain rounded-full bg-white" onerror="this.style.display=\'none\'" />';
+          return '<img src="' + escapeHtml(company.customLogoUrl) + '" alt="' + escapeHtml(company.name || 'Logo') + '" class="' + sizeClass + ' rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700" />';
         }
         const presetKey = (company && company.logoPreset) || 'globe';
         return '<div class="' + sizeClass + ' shrink-0 flex items-center justify-center">' + (PRESET_LOGOS[presetKey] || PRESET_LOGOS.globe) + '</div>';
@@ -1438,24 +1536,33 @@
         return 0;
       }
 
-      function openEditTxModal(txId) {
-        const tx = appState.transactions.find(function (x) { return x.id === txId; });
-        if (!tx) return;
-        const destSel = document.getElementById('editTxDestination');
-        const mgrSel = document.getElementById('editTxManager');
-        if (destSel) destSel.innerHTML = '<option value="">—</option>' + appState.directories.destinations.map(function (d) { return '<option value="' + escapeHtml(d) + '">' + escapeHtml(d) + '</option>'; }).join('');
-        if (mgrSel) mgrSel.innerHTML = '<option value="">—</option>' + appState.salesManagers.map(function (m) { return '<option value="' + escapeHtml(m.name) + '">' + escapeHtml(m.name) + '</option>'; }).join('');
-        document.getElementById('editTxId').value = tx.id;
-        document.getElementById('editTxSubtitle').textContent = (tx.receiptNo ? ('Чек №' + tx.receiptNo + ' • ') : '') + tx.type;
-        document.getElementById('editTxAmount').value = tx.amount || 0;
-        document.getElementById('editTxWallet').value = tx.wallet || 'тг';
-        document.getElementById('editTxClientName').value = tx.clientName || tx.collector || '';
-        if (destSel) destSel.value = tx.destination || '';
-        if (mgrSel) mgrSel.value = tx.manager || '';
-        document.getElementById('editTxComment').value = tx.comment || '';
-        openModal('editTxModal');
+      function getTxSyncKey(tx) {
+        if (!tx) return '';
+        return String(tx.receiptNo || tx.id || '') + '|' + String(tx.date || '') + '|' + String(Number(tx.amount) || 0);
       }
 
+      async function notifyGoogleSheetDelete(txList) {
+        if (!appState.appsScriptUrl || !Array.isArray(txList) || !txList.length) return;
+        const items = txList.map(function (t) {
+          return {
+            id: t.receiptNo ? String(t.receiptNo) : String(t.id || ''),
+            date: String(t.date || ''),
+            amount: String(t.amount || 0),
+            type: String(t.type || '')
+          };
+        });
+        try {
+          await fetch(appState.appsScriptUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            cache: 'no-cache',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'delete', items: items })
+          });
+        } catch (err) {
+          console.error(err);
+        }
+      }
       function deleteTransactionById(txId) {
         const idx = appState.transactions.findIndex(function (x) { return x.id === txId; });
         if (idx === -1) return;
@@ -1468,86 +1575,17 @@
           return;
         }
         appState.balances[oldWallet] = nextBal;
+        if (!Array.isArray(appState.deletedTxIds)) appState.deletedTxIds = [];
+        if (!Array.isArray(appState.deletedTxKeys)) appState.deletedTxKeys = [];
+        if (tx.id && appState.deletedTxIds.indexOf(String(tx.id)) === -1) appState.deletedTxIds.push(String(tx.id));
+        if (tx.receiptNo && appState.deletedTxIds.indexOf(String(tx.receiptNo)) === -1) appState.deletedTxIds.push(String(tx.receiptNo));
+        const syncKey = getTxSyncKey(tx);
+        if (syncKey && appState.deletedTxKeys.indexOf(syncKey) === -1) appState.deletedTxKeys.push(syncKey);
         appState.transactions.splice(idx, 1);
         saveState();
         renderAll();
         showToast('Запись удалена, остаток кассы пересчитан');
-      }
-
-      function renderDirectorIncassoHistory() {
-        const depList = document.getElementById('directorDepositsHistoryList');
-        const incList = document.getElementById('directorIncassoHistoryList');
-        if (!depList || !incList) return;
-      }
-
-      function getRefundedAmountForReceipt(receiptNo) {
-        if (!receiptNo) return 0;
-        const target = String(receiptNo);
-        return appState.transactions.reduce(function (sum, t) {
-          if (t.type !== 'Возврат') return sum;
-          if (String(t.refundOfReceiptNo || '') === target) {
-            return sum + (Number(t.amount) || 0);
-          }
-          return sum;
-        }, 0);
-      }
-
-      function populateRefundReceiptSelect(searchQuery) {
-        const sel = document.getElementById('refundLinkedReceipt');
-        if (!sel) return;
-        const q = (searchQuery || '').toLowerCase().trim();
-        const payments = appState.transactions.filter(function (t) {
-          if (t.type !== 'Оплата клиента') return false;
-          if (!q) return true;
-          return [t.receiptNo, t.clientName, t.manager, t.destination].join(' ').toLowerCase().indexOf(q) !== -1;
-        });
-        if (!payments.length) {
-          sel.innerHTML = '<option value="">— Оплат не найдено —</option>';
-          const hint = document.getElementById('refundRemainingHint');
-          if (hint) hint.textContent = '';
-          return;
-        }
-        sel.innerHTML = payments.map(function (t) {
-          const refunded = getRefundedAmountForReceipt(t.receiptNo);
-          const remaining = Math.max(0, Number(((Number(t.amount) || 0) - refunded).toFixed(2)));
-          const suffix = remaining <= 0 ? ' • ПОЛНОСТЬЮ ВОЗВРАЩЁН' : (refunded > 0 ? ' • Остаток: ' + formatNum(remaining) : '');
-          return '<option value="' + escapeHtml(t.id) + '">Чек №' + escapeHtml(t.receiptNo) + ' • ' + escapeHtml(t.clientName) + ' • ' + formatNum(t.amount) + ' ' + WALLET_SYMBOLS[t.wallet] + suffix + '</option>';
-        }).join('');
-        applySelectedRefundReceipt();
-      }
-
-      function applySelectedRefundReceipt() {
-        const sel = document.getElementById('refundLinkedReceipt');
-        const remHint = document.getElementById('refundRemainingHint');
-        if (!sel || !sel.value) return;
-        const tx = appState.transactions.find(function (t) { return t.id === sel.value; });
-        if (!tx) return;
-        const refunded = getRefundedAmountForReceipt(tx.receiptNo);
-        const origAmt = Number(tx.amount) || 0;
-        const remaining = Math.max(0, Number((origAmt - refunded).toFixed(2)));
-        document.getElementById('refundWallet').value = tx.wallet || 'тг';
-        document.getElementById('refundAmount').value = remaining > 0 ? remaining : '';
-        document.getElementById('refundLinkedInfoHint').textContent = 'Клиент: ' + tx.clientName + ' • ' + (getCompanyById(tx.companyId).name || '');
-        if (remHint) {
-          if (remaining <= 0) {
-            remHint.textContent = '⚠ По этому чеку уже возвращено 100% суммы (' + formatNum(origAmt) + ' ' + WALLET_SYMBOLS[tx.wallet] + ')';
-          } else if (refunded > 0) {
-            remHint.textContent = 'Уже возвращено: ' + formatNum(refunded) + ' • Доступно к возврату: ' + formatNum(remaining) + ' ' + WALLET_SYMBOLS[tx.wallet];
-          } else {
-            remHint.textContent = 'Доступно к возврату: ' + formatNum(remaining) + ' ' + WALLET_SYMBOLS[tx.wallet];
-          }
-        }
-      }
-
-      function syncCompanyWithSelectedManager() {
-        const sellerSel = document.getElementById('paySeller');
-        const compSel = document.getElementById('payCompany');
-        if (!sellerSel || !compSel) return;
-        const opt = sellerSel.options[sellerSel.selectedIndex];
-        const compId = opt ? opt.getAttribute('data-company-id') : '';
-        if (compId && appState.companies.some(function (c) { return c.id === compId; })) compSel.value = compId;
-        const preview = document.getElementById('payCompanyLogoPreview');
-        if (compSel && preview) preview.innerHTML = renderCompanyLogoHtml(getCompanyById(compSel.value), 'w-10 h-10');
+        notifyGoogleSheetDelete([tx]);
       }
 
       function updateIncassoAvailable() {
@@ -1619,11 +1657,47 @@
             incCollectorSel.value = prevCollector;
           }
         }
-
         syncCompanyWithSelectedManager();
       }
 
+      function openEditTxModal(txId) {
+        const tx = appState.transactions.find(function (x) { return x.id === txId; });
+        if (!tx) return;
+        document.getElementById('editTxId').value = tx.id;
+        document.getElementById('editTxSubtitle').textContent = tx.type + (tx.receiptNo ? ' • Чек №' + tx.receiptNo : '');
+        document.getElementById('editTxAmount').value = tx.amount;
+        document.getElementById('editTxWallet').value = tx.wallet || 'тг';
+        document.getElementById('editTxClientName').value = tx.type === 'Инкассация' ? (tx.collector || '') : (tx.clientName || '');
+
+        const destSel = document.getElementById('editTxDestination');
+        const dests = appState.directories.destinations || [];
+        destSel.innerHTML = '<option value="">—</option>' + dests.map(function (d) {
+          return '<option value="' + escapeHtml(d) + '">' + escapeHtml(d) + '</option>';
+        }).join('');
+        destSel.value = tx.destination || '';
+
+        const mgrSel = document.getElementById('editTxManager');
+        const mgrNames = appState.salesManagers.map(function (m) { return m.name; });
+        if (tx.manager && mgrNames.indexOf(tx.manager) === -1) mgrNames.unshift(tx.manager);
+        mgrSel.innerHTML = mgrNames.map(function (n) {
+          return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>';
+        }).join('');
+        mgrSel.value = tx.manager || mgrNames[0] || '';
+
+        document.getElementById('editTxComment').value = tx.comment || '';
+        openModal('editTxModal');
+      }
+
+      function renderHeaderLogo() {
+        const box = document.getElementById('headerLogoBox');
+        if (!box) return;
+        const primaryComp = appState.companies[0];
+        box.className = 'w-10 h-10 rounded-full overflow-hidden flex items-center justify-center bg-white border border-slate-200 dark:border-slate-700 shadow-xs shrink-0';
+        box.innerHTML = renderCompanyLogoHtml(primaryComp, 'w-full h-full');
+      }
+
       function renderAll() {
+        renderHeaderLogo();
         syncSheetLink();
         populateAllSelects();
         renderCurrencyButtons();
@@ -2155,11 +2229,14 @@
             const amount = Number(row.amount) || 0;
             const dateStr = String(row.date || formatCurrentDateTime());
             const idStr = String(row.id || ('GS-' + Date.now() + '-' + added));
+            const key = idStr + '|' + dateStr + '|' + amount;
+            const deletedIds = appState.deletedTxIds || [];
+            const deletedKeys = appState.deletedTxKeys || [];
+            if (deletedIds.indexOf(idStr) !== -1 || deletedKeys.indexOf(key) !== -1) return;
             if (/^\d+$/.test(idStr)) {
               const n = Number(idStr);
               if (n > maxReceiptNo) maxReceiptNo = n;
             }
-            const key = idStr + '|' + dateStr + '|' + amount;
             if (existingKeys.has(key)) return;
             existingKeys.add(key);
             const eq = calculateEquivalents(amount, wallet);
@@ -2453,7 +2530,6 @@
           });
         });
 
-        // Компании и справочники
         on('btnAddCompany', 'click', openQuickCompanyModal);
         on('qcLogoFileInput', 'change', function (e) {
           const file = e.target.files && e.target.files[0];
@@ -2488,7 +2564,6 @@
           });
         });
 
-        // РОП и Директор: отчёт, менеджеры, возврат, внесение
         on('btnOpenShiftReport', 'click', function (e) { e.preventDefault(); e.stopPropagation(); openShiftReportModal(); });
         on('btnDirOpenShiftReport', 'click', function (e) { e.preventDefault(); e.stopPropagation(); openShiftReportModal(); });
         on('btnCopyShiftText', 'click', function () {
@@ -2609,15 +2684,18 @@
         });
 
         on('btnClearLocalJournal', 'click', function () {
-          askConfirm('Очистка журнала', 'Очистить весь локальный журнал операций в браузере?', function () {
+          askConfirm('Очистка журнала', 'Очистить весь локальный журнал операций и скрыть загруженные строки из таблицы?', function () {
+            const removed = appState.transactions.slice();
+            appState.deletedTxIds = Array.from(new Set((appState.deletedTxIds || []).concat(removed.map(function (t) { return String(t.id || ''); }).filter(Boolean), removed.map(function (t) { return t.receiptNo ? String(t.receiptNo) : ''; }).filter(Boolean))));
+            appState.deletedTxKeys = Array.from(new Set((appState.deletedTxKeys || []).concat(removed.map(getTxSyncKey).filter(Boolean))));
             appState.transactions = [];
             saveState();
             renderAll();
             showToast('Локальный журнал очищен');
+            notifyGoogleSheetDelete(removed);
           });
         });
 
-        // Инкассация
         document.querySelectorAll('#pinKeypad [data-pin]').forEach(function (b) {
           b.addEventListener('click', function () {
             const inp = document.getElementById('incassoPinInput');
@@ -2666,7 +2744,6 @@
           await sendTransactionToGoogleSheet(tx);
         });
 
-        // Чек: язык, печать, PNG, отправка файлом
         document.querySelectorAll('.rc-lang-btn').forEach(function (btn) {
           btn.addEventListener('click', function () { receiptLang = btn.getAttribute('data-receipt-lang') || 'ru'; renderActiveReceiptCards(); });
         });
