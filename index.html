@@ -157,7 +157,7 @@
                 <button type="button" id="btnOpenSettings" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
                   ⚙ Настройки системы
                 </button>
-                <a id="openSheetLink" href="https://docs.google.com/spreadsheets/d/1lgVaWndlbiEZz8vNSHCsJefW00i0DdvzQwVFRWZxq50/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer" class="block w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-emerald-600">
+                <a id="openSheetLink" href="https://docs.google.com/spreadsheets/d/1sePSU5kouxG5Y36cLJ_CXVLQUeIv9J8c4VJOV5PivkM/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="block w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-emerald-600">
                   📊 Открыть Google Таблицу
                 </a>
                 <button type="button" id="btnLockRole" class="w-full text-left px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 font-extrabold cursor-pointer">
@@ -435,9 +435,18 @@
               <button type="button" data-filter="Возврат" class="journal-filter-btn px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer">Возвраты</button>
             </div>
             <input type="text" id="searchInput" placeholder="Поиск: клиент, чек №, менеджер..." class="w-full sm:w-52 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-teal-500" />
-            <button type="button" id="btnLoadJournalFromSheet" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shrink-0 transition">
-              ↻ Из таблицы
-            </button>
+            <div class="inline-flex items-center gap-1.5 shrink-0">
+              <select id="sheetSyncPeriod" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none">
+                <option value="today">Сегодня</option>
+                <option value="7d">7 дней</option>
+                <option value="30d">30 дней</option>
+                <option value="month" selected>Месяц</option>
+                <option value="all">Всё время</option>
+              </select>
+              <button type="button" id="btnLoadJournalFromSheet" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shrink-0 transition">
+                ↻ Из таблицы
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1024,7 +1033,7 @@
       'use strict';
 
       const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxdLTJPN3v1u7eqf5jxItptV1XmKA0agLOZZQmjfzx46YuzuGoPWG-poqlb6j7aBL62oA/exec';
-      const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1lgVaWndlbiEZz8vNSHCsJefW00i0DdvzQwVFRWZxq50/edit?gid=0#gid=0';
+      const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1sePSU5kouxG5Y36cLJ_CXVLQUeIv9J8c4VJOV5PivkM/edit?usp=sharing';
       const STATE_KEY = 'op_kassa_v9_5_state';
 
       const WALLET_NAMES = { 'тг': 'Теңге', 'усд': 'US Dollars', 'евро': 'Euro', 'руб': 'Рубль российский' };
@@ -1180,6 +1189,34 @@
         const now = new Date();
         const pad = function (n) { return String(n).padStart(2, '0'); };
         return '.' + pad(now.getMonth() + 1) + '.' + now.getFullYear();
+      }
+
+      function parseDateObjFromStr(dateStr) {
+        const norm = normalizeDateStr(dateStr);
+        const parts = norm.split('.');
+        if (parts.length !== 3) return null;
+        const d = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10);
+        const y = parseInt(parts[2], 10);
+        if (!d || !m || !y) return null;
+        return new Date(y, m - 1, d);
+      }
+
+      function isDateInPeriod(dateStr, period) {
+        if (!period || period === 'all') return true;
+        const norm = normalizeDateStr(dateStr);
+        if (period === 'today') return norm === getTodayDatePrefix();
+        if (period === 'month') return norm.indexOf(getCurrentMonthSuffix()) !== -1;
+        if (period === '7d' || period === '30d') {
+          const dt = parseDateObjFromStr(dateStr);
+          if (!dt) return false;
+          const now = new Date();
+          const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          const daysBack = period === '30d' ? 29 : 6;
+          const rangeStart = new Date(todayStart.getTime() - daysBack * 24 * 60 * 60 * 1000);
+          return dt >= rangeStart && dt <= todayStart;
+        }
+        return true;
       }
 
       function calculateEquivalents(amount, currency) {
@@ -2216,8 +2253,16 @@
         return 'тг';
       }
 
-      async function syncJournalFromGoogleSheet(silent) {
+      function parseSheetNumber(val) {
+        if (typeof val === 'number') return isNaN(val) ? 0 : val;
+        const cleaned = String(val || '0').replace(/\s+/g, '').replace(',', '.');
+        const num = Number(cleaned);
+        return isNaN(num) ? 0 : num;
+      }
+
+      async function syncJournalFromGoogleSheet(silent, period) {
         if (!appState.appsScriptUrl) return;
+        const selectedPeriod = period || (document.getElementById('sheetSyncPeriod') && document.getElementById('sheetSyncPeriod').value) || 'month';
         try {
           if (!silent) showToast('Загружаю продажи из Google Таблицы...');
           const res = await fetch(appState.appsScriptUrl, { method: 'GET', cache: 'no-cache' });
@@ -2226,18 +2271,17 @@
           let added = 0;
           let maxReceiptNo = 0;
           const existingKeys = new Set(appState.transactions.map(function (t) {
-            return String(t.id) + '|' + String(t.date) + '|' + String(t.amount);
+            return String(t.receiptNo || t.id || '').trim() + '|' + normalizeDateStr(t.date) + '|' + Number(t.amount || 0) + '|' + String(t.type || '').trim();
           }));
           data.forEach(function (row) {
             if (!row || row.type === 'Тест связи') return;
-            const wallet = normalizeWalletCode(row.wallet);
-            const amount = Number(row.amount) || 0;
             const dateStr = String(row.date || formatCurrentDateTime());
-            const idStr = String(row.id || ('GS-' + Date.now() + '-' + added));
-            const key = idStr + '|' + dateStr + '|' + amount;
-            const deletedIds = appState.deletedTxIds || [];
-            const deletedKeys = appState.deletedTxKeys || [];
-            if (deletedIds.indexOf(idStr) !== -1 || deletedKeys.indexOf(key) !== -1) return;
+            if (!isDateInPeriod(dateStr, selectedPeriod)) return;
+            const wallet = normalizeWalletCode(row.wallet);
+            const amount = parseSheetNumber(row.amount);
+            const idStr = String(row.id || ('GS-' + Date.now() + '-' + added)).trim();
+            const typeStr = String(row.type || 'Оплата клиента').trim();
+            const key = idStr + '|' + normalizeDateStr(dateStr) + '|' + amount + '|' + typeStr;
             if (/^\d+$/.test(idStr)) {
               const n = Number(idStr);
               if (n > maxReceiptNo) maxReceiptNo = n;
@@ -2261,10 +2305,10 @@
               manager: String(row.manager || ''),
               collector: String(row.collector || ''),
               comment: String(row.comment || ''),
-              amountKzt: Number(row.amountKzt) || eq.amountKzt,
-              amountUsd: Number(row.amountUsd) || eq.amountUsd,
-              amountEur: Number(row.amountEur) || eq.amountEur,
-              amountRub: Number(row.amountRub) || eq.amountRub,
+              amountKzt: parseSheetNumber(row.amountKzt) || eq.amountKzt,
+              amountUsd: parseSheetNumber(row.amountUsd) || eq.amountUsd,
+              amountEur: parseSheetNumber(row.amountEur) || eq.amountEur,
+              amountRub: parseSheetNumber(row.amountRub) || eq.amountRub,
               synced: true
             });
             added++;
@@ -2420,7 +2464,10 @@
           closeModal('editTxModal');
           showToast('Запись обновлена (помечена как несинхронизированная: ⏳)');
         });
-        on('btnLoadJournalFromSheet', 'click', function () { syncJournalFromGoogleSheet(false); });
+        on('btnLoadJournalFromSheet', 'click', function () {
+          const p = (document.getElementById('sheetSyncPeriod') && document.getElementById('sheetSyncPeriod').value) || 'month';
+          syncJournalFromGoogleSheet(false, p);
+        });
         document.querySelectorAll('#journalFilterGroup [data-filter]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             currentFilter = btn.getAttribute('data-filter') || 'all';
@@ -2779,7 +2826,7 @@
         bindEvents();
         updateRoleUI();
         renderAll();
-        syncJournalFromGoogleSheet(true);
+        syncJournalFromGoogleSheet(true, 'month');
         fetchMarketRates(false);
         setInterval(function () { fetchMarketRates(false); }, 15 * 60 * 1000);
       });
