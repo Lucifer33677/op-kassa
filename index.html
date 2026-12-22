@@ -1543,6 +1543,7 @@
 
       async function notifyGoogleSheetDelete(txList) {
         if (!appState.appsScriptUrl || !Array.isArray(txList) || !txList.length) return;
+        const isFullClear = txList.length >= 20 && appState.transactions.length === 0;
         const items = txList.map(function (t) {
           return {
             id: t.receiptNo ? String(t.receiptNo) : String(t.id || ''),
@@ -1557,7 +1558,11 @@
             mode: 'no-cors',
             cache: 'no-cache',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'delete', items: items })
+            body: JSON.stringify(
+              isFullClear
+                ? { action: 'clear_all' }
+                : { action: 'delete', id: items[0].id, date: items[0].date, amount: items[0].amount, type: items[0].type, items: items }
+            )
           });
         } catch (err) {
           console.error(err);
