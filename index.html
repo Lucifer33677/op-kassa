@@ -29,51 +29,21 @@
 
     .app-bg {
       background-color: #f3f6fa;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(20, 184, 166, 0.14), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(99, 102, 241, 0.14), transparent 40%),
+        radial-gradient(circle at 50% 95%, rgba(245, 158, 11, 0.08), transparent 42%);
+      background-attachment: fixed;
       transition: background-color 0.4s ease;
     }
     html.dark .app-bg {
-      background-color: #070b14;
+      background-color: #060913;
+      background-image:
+        radial-gradient(circle at 15% 8%, rgba(20, 184, 166, 0.16), transparent 36%),
+        radial-gradient(circle at 86% 14%, rgba(99, 102, 241, 0.18), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(16, 185, 129, 0.10), transparent 40%);
+      background-attachment: fixed;
     }
-
-    .receipt-paper {
-      position: relative;
-      background: #ffffff;
-      font-family: 'JetBrains Mono', monospace;
-      max-width: 340px;
-      width: 100%;
-      margin: 0 auto;
-      box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.16);
-      border-left: 1px solid #e2e8f0;
-      border-right: 1px solid #e2e8f0;
-    }
-    .receipt-paper::before,
-    .receipt-paper::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      right: 0;
-      height: 8px;
-      background-size: 16px 8px;
-    }
-    .receipt-paper::before {
-      top: -8px;
-      background-image: linear-gradient(135deg, transparent 50%, #ffffff 50%), linear-gradient(225deg, transparent 50%, #ffffff 50%);
-    }
-    .receipt-paper::after {
-      bottom: -8px;
-      background-image: linear-gradient(45deg, transparent 50%, #ffffff 50%), linear-gradient(315deg, transparent 50%, #ffffff 50%);
-    }
-
-    @page { margin: 6mm; }
-    @media print {
-      body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
-      body * { visibility: hidden !important; }
-      #printableReceiptsWrapper, #printableReceiptsWrapper * { visibility: visible !important; }
-      #printableReceiptsWrapper {
-        position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important;
-        display: flex !important; flex-direction: column !important; align-items: center !important;
-        gap: 10px !important; padding: 4px !important; background: #ffffff !important;
-      }
       .receipt-paper {
         width: 76mm !important; max-width: 76mm !important; box-shadow: none !important;
         border: 1px dashed #94a3b8 !important; border-radius: 0 !important; margin: 0 auto !important;
@@ -436,12 +406,21 @@
             </div>
             <input type="text" id="searchInput" placeholder="Поиск: клиент, чек №, менеджер..." class="w-full sm:w-52 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-teal-500" />
             <div class="inline-flex items-center gap-1.5 shrink-0">
+              <input type="date" id="journalDateFrom" title="Дата от" class="px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-teal-500" />
+              <span class="text-xs text-slate-400">—</span>
+              <input type="date" id="journalDateTo" title="Дата до" class="px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-teal-500" />
+              <button type="button" id="btnResetJournalDates" title="Сбросить даты" class="hidden px-2 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-500 cursor-pointer">✕</button>
+            </div>
+            <button type="button" id="btnExportJournalCsv" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer shrink-0 transition">
+              ↓ CSV / Excel
+            </button>
+            <div class="inline-flex items-center gap-1.5 shrink-0">
               <select id="sheetSyncPeriod" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none">
                 <option value="today">Сегодня</option>
                 <option value="7d">7 дней</option>
                 <option value="30d">30 дней</option>
-                <option value="month" selected>Месяц</option>
-                <option value="all">Всё время</option>
+                <option value="month">Месяц</option>
+                <option value="all" selected>Всё время</option>
               </select>
               <button type="button" id="btnLoadJournalFromSheet" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shrink-0 transition">
                 ↻ Из таблицы
@@ -472,6 +451,17 @@
 
         <div id="emptyJournalState" class="hidden py-12 px-4 text-center">
           <p class="text-sm font-bold text-slate-700 dark:text-slate-300">Записей пока нет</p>
+        </div>
+
+        <div id="journalSummaryBar" class="hidden px-4 sm:px-5 py-3 bg-slate-50/90 dark:bg-slate-800/70 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="font-bold text-slate-600 dark:text-slate-300">
+            Найдено записей: <strong id="jsumCount" class="text-slate-900 dark:text-white">0</strong>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="text-emerald-600 dark:text-emerald-400 font-bold">Оплаты: <strong id="jsumIncome">0 ₸</strong></span>
+            <span class="text-rose-600 dark:text-rose-400 font-bold">Возвраты: <strong id="jsumRefund">0 ₸</strong></span>
+            <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-black text-slate-900 dark:text-white">Итого: <span id="jsumNet">0 ₸</span></span>
+          </div>
         </div>
       </section>
     </div>
@@ -1247,63 +1237,6 @@
         if (preview) preview.innerHTML = renderCompanyLogoHtml(getCompanyById(compSel.value), 'w-10 h-10');
       }
 
-      function getRefundedAmountForReceipt(receiptNo) {
-        if (!receiptNo) return 0;
-        const target = String(receiptNo);
-        return appState.transactions.reduce(function (sum, t) {
-          if (t.type === 'Возврат' && String(t.refundOfReceiptNo || '') === target) {
-            return sum + (Number(t.amount) || 0);
-          }
-          return sum;
-        }, 0);
-      }
-
-      function populateRefundReceiptSelect(searchQuery) {
-        const sel = document.getElementById('refundLinkedReceipt');
-        const hint = document.getElementById('refundLinkedInfoHint');
-        const remHint = document.getElementById('refundRemainingHint');
-        if (!sel) return;
-        const q = String(searchQuery || '').toLowerCase().trim();
-        const payments = appState.transactions.filter(function (t) {
-          if (t.type !== 'Оплата клиента') return false;
-          if (!q) return true;
-          return [t.receiptNo, t.clientName, t.phone, t.manager, t.destination].join(' ').toLowerCase().indexOf(q) !== -1;
-        });
-        if (!payments.length) {
-          sel.innerHTML = '<option value="">— Оплат не найдено —</option>';
-          if (hint) hint.textContent = 'Выберите чек или введите сумму вручную';
-          if (remHint) remHint.textContent = '';
-          return;
-        }
-        sel.innerHTML = '<option value="">— Без привязки к чеку —</option>' + payments.map(function (t) {
-          const refunded = getRefundedAmountForReceipt(t.receiptNo);
-          const rem = Math.max(0, Number(((Number(t.amount) || 0) - refunded).toFixed(2)));
-          return '<option value="' + escapeHtml(t.id) + '">№ ' + escapeHtml(String(t.receiptNo || '—')) + ' • ' + escapeHtml(t.clientName || 'Клиент') + ' • ' + formatNum(t.amount) + ' ' + (WALLET_SYMBOLS[t.wallet] || '') + (t.receiptNo ? ' (остаток: ' + formatNum(rem) + ')' : '') + '</option>';
-        }).join('');
-        applySelectedRefundReceipt();
-      }
-
-      function applySelectedRefundReceipt() {
-        const sel = document.getElementById('refundLinkedReceipt');
-        const hint = document.getElementById('refundLinkedInfoHint');
-        const remHint = document.getElementById('refundRemainingHint');
-        if (!sel) return;
-        const tx = appState.transactions.find(function (t) { return t.id === sel.value; });
-        if (!tx) {
-          if (hint) hint.textContent = 'Данные подставятся автоматически';
-          if (remHint) remHint.textContent = '';
-          return;
-        }
-        const walletSel = document.getElementById('refundWallet');
-        const amtInp = document.getElementById('refundAmount');
-        const refunded = getRefundedAmountForReceipt(tx.receiptNo);
-        const rem = Math.max(0, Number(((Number(tx.amount) || 0) - refunded).toFixed(2)));
-        if (walletSel && tx.wallet) walletSel.value = tx.wallet;
-        if (amtInp && rem > 0) amtInp.value = String(rem);
-        if (hint) hint.textContent = 'Чек №' + (tx.receiptNo || '—') + ' • ' + (tx.clientName || 'Клиент') + ' • ' + (tx.manager || '');
-        if (remHint) remHint.textContent = tx.receiptNo ? ('Возвращено: ' + formatNum(refunded) + ' • Доступно к возврату: ' + formatNum(rem) + ' ' + (WALLET_SYMBOLS[tx.wallet] || '')) : '';
-      }
-
       function renderDirectorIncassoHistory() {
         const depBox = document.getElementById('directorDepositsHistoryList');
         const incBox = document.getElementById('directorIncassoHistoryList');
@@ -1420,13 +1353,17 @@
           if (code !== 'усд') eqParts.push(formatNum(eq.amountUsd, 2) + ' $');
           if (code !== 'евро') eqParts.push(formatNum(eq.amountEur, 2) + ' €');
           if (code !== 'руб') eqParts.push(formatNum(eq.amountRub, 0) + ' ₽');
-          return '<div class="rounded-2xl bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 px-3 py-2 flex items-center justify-between gap-2">' +
-            '<div class="min-w-0 flex-1">' +
-              '<div class="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate">' + WALLET_NAMES[code] + rateBadge + '</div>' +
-              '<div class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">' + formatNum(bal) + ' ' + sym + '</div>' +
-              '<div class="text-[9px] sm:text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate mt-0.5">≈ ' + eqParts.join(' • ') + '</div>' +
+          return '<div class="rounded-2xl bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 p-2.5 sm:p-3 flex items-center justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<div class="flex items-center gap-1.5">' +
+                '<span class="w-2 h-2 rounded-full bg-gradient-to-br ' + accents[code] + ' shrink-0"></span>' +
+                '<span class="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate">' + WALLET_NAMES[code] + '</span>' +
+                rateBadge +
+              '</div>' +
+              '<div class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate mt-0.5">' + formatNum(bal) + ' ' + sym + '</div>' +
+              '<div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">' + eqParts.join(' • ') + '</div>' +
             '</div>' +
-            '<div class="w-8 h-8 rounded-xl bg-gradient-to-br ' + accents[code] + ' text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs">' + sym + '</div></div>';
+          '</div>';
         }).join('');
       }
 
@@ -1439,92 +1376,186 @@
         const totalUsd = totalKzt / (appState.rates['усд'] || 500);
         const totalEur = totalKzt / (appState.rates['евро'] || 540);
         const totalRub = totalKzt / (appState.rates['руб'] || 5.2);
-        ['totalCash', 'dirTotalCash'].forEach(function (prefix) {
-          const elK = document.getElementById(prefix + 'Kzt');
-          const elU = document.getElementById(prefix + 'Usd');
-          const elE = document.getElementById(prefix + 'Eur');
-          const elR = document.getElementById(prefix + 'Rub');
-          if (elK) elK.textContent = formatNum(totalKzt, 0) + ' ₸';
-          if (elU) elU.textContent = formatNum(totalUsd, 2) + ' $';
-          if (elE) elE.textContent = formatNum(totalEur, 2) + ' €';
-          if (elR) elR.textContent = formatNum(totalRub, 2) + ' ₽';
-        });
+
         const todayPrefix = getTodayDatePrefix();
-        let todayKzt = 0; let todayChecks = 0; let todayRefundsKzt = 0; let todayRefundsCount = 0; let todayIncassoKzt = 0;
+        let todayIncomeKzt = 0;
+        let todayChecks = 0;
         appState.transactions.forEach(function (t) {
           if (normalizeDateStr(t.date) !== todayPrefix) return;
-          const kzt = Number(t.amountKzt) || calculateEquivalents(Number(t.amount) || 0, t.wallet || 'тг').amountKzt;
-          if (t.type === 'Оплата клиента') { todayKzt += kzt; todayChecks++; }
-          else if (t.type === 'Возврат') { todayRefundsKzt += kzt; todayRefundsCount++; }
-          else if (t.type === 'Инкассация') { todayIncassoKzt += kzt; }
+          if (t.type === 'Оплата клиента') {
+            todayIncomeKzt += Number(t.amountKzt) || calculateEquivalents(Number(t.amount) || 0, t.wallet || 'тг').amountKzt;
+            todayChecks++;
+          }
         });
-        const netTodayKzt = todayKzt - todayRefundsKzt;
-        const todaySummaryText =
-          'Оплат: ' + formatNum(todayKzt, 0) + ' ₸ (' + todayChecks + ')' +
-          (todayRefundsCount ? ' • Возвраты: −' + formatNum(todayRefundsKzt, 0) + ' ₸ (' + todayRefundsCount + ')' : '') +
-          (todayIncassoKzt ? ' • Инкасса: −' + formatNum(todayIncassoKzt, 0) + ' ₸' : '');
-        const elTK = document.getElementById('todayIncomeKzt');
-        const elTC = document.getElementById('todayPaymentsCount');
-        const elDTK = document.getElementById('dirTodayIncomeKzt');
-        const elDTC = document.getElementById('dirTodayPaymentsCount');
-        if (elTK) { elTK.textContent = (netTodayKzt < 0 ? '−' : '') + formatNum(Math.abs(netTodayKzt), 0) + ' ₸'; elTK.title = todaySummaryText; }
-        if (elTC) { elTC.textContent = String(todayChecks); elTC.title = todaySummaryText; }
-        if (elDTK) { elDTK.textContent = (netTodayKzt < 0 ? '−' : '') + formatNum(Math.abs(netTodayKzt), 0) + ' ₸'; elDTK.title = todaySummaryText; }
-        if (elDTC) { elDTC.textContent = String(todayChecks); elDTC.title = todaySummaryText; }
+
+        const setText = function (id, val) { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setText('totalCashKzt', formatNum(totalKzt, 0) + ' ₸');
+        setText('totalCashUsd', formatNum(totalUsd, 2) + ' $');
+        setText('totalCashEur', formatNum(totalEur, 2) + ' €');
+        setText('totalCashRub', formatNum(totalRub, 0) + ' ₽');
+        setText('todayIncomeKzt', formatNum(todayIncomeKzt, 0) + ' ₸');
+        setText('todayPaymentsCount', String(todayChecks));
+
+        setText('dirTotalCashKzt', formatNum(totalKzt, 0) + ' ₸');
+        setText('dirTotalCashUsd', formatNum(totalUsd, 2) + ' $');
+        setText('dirTotalCashEur', formatNum(totalEur, 2) + ' €');
+        setText('dirTotalCashRub', formatNum(totalRub, 0) + ' ₽');
+        setText('dirTodayIncomeKzt', formatNum(todayIncomeKzt, 0) + ' ₸');
+        setText('dirTodayPaymentsCount', String(todayChecks));
       }
 
       function renderManagerReports() {
         const box = document.getElementById('reportByManagersBox');
         if (!box) return;
         const monthSuffix = getCurrentMonthSuffix();
-        const stats = {};
+        const totals = {};
         appState.transactions.forEach(function (t) {
-          if (t.type !== 'Оплата клиента' && t.type !== 'Возврат') return;
-          const datePart = normalizeDateStr(t.date);
-          if (datePart.indexOf(monthSuffix) === -1) return;
-          const name = (t.manager || 'Без менеджера').trim();
-          const val = Number(t.amountKzt) || calculateEquivalents(Number(t.amount) || 0, t.wallet || 'тг').amountKzt;
-          if (!stats[name]) stats[name] = { total: 0, count: 0 };
-          if (t.type === 'Оплата клиента') { stats[name].total += val; stats[name].count += 1; }
-          else { stats[name].total -= val; }
+          if (t.type !== 'Оплата клиента') return;
+          if (normalizeDateStr(t.date).indexOf(monthSuffix) === -1) return;
+          const m = t.manager || 'Без менеджера';
+          const kzt = Number(t.amountKzt) || calculateEquivalents(Number(t.amount) || 0, t.wallet || 'тг').amountKzt;
+          totals[m] = (totals[m] || 0) + kzt;
         });
-        const entries = Object.keys(stats).map(function (name) { return { name: name, total: stats[name].total, count: stats[name].count }; }).sort(function (a, b) { return b.total - a.total; });
-        if (!entries.length) { box.innerHTML = '<div class="text-slate-400 py-2">Продаж за текущий месяц пока нет</div>'; return; }
-        const maxVal = Math.max.apply(null, entries.map(function (e) { return Math.max(e.total, 0); })) || 1;
+        const entries = Object.keys(totals).map(function (k) { return { name: k, total: totals[k] }; })
+          .sort(function (a, b) { return b.total - a.total; });
+        if (!entries.length) {
+          box.innerHTML = '<div class="text-slate-400">За текущий месяц продаж пока нет</div>';
+          return;
+        }
+        const maxVal = entries[0].total || 1;
         box.innerHTML = entries.map(function (e) {
-          const pct = Math.max(4, Math.min(100, Math.round((Math.max(e.total, 0) / maxVal) * 100)));
-          return '<div class="space-y-1"><div class="flex items-center justify-between gap-2"><span class="font-bold text-slate-800 dark:text-slate-200 truncate">' + escapeHtml(e.name) + ' <span class="text-slate-400 font-normal">(' + e.count + ' чек.)</span></span><span class="font-black text-emerald-600 dark:text-emerald-400 shrink-0">' + formatNum(e.total, 0) + ' ₸</span></div><div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500" style="width:' + pct + '%"></div></div></div>';
+          const pct = Math.max(4, Math.round((e.total / maxVal) * 100));
+          return '<div class="space-y-1">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="font-bold text-slate-700 dark:text-slate-200 truncate">' + escapeHtml(e.name) + '</span>' +
+              '<span class="font-black text-slate-900 dark:text-white shrink-0">' + formatNum(e.total, 0) + ' ₸</span>' +
+            '</div>' +
+            '<div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">' +
+              '<div class="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500" style="width:' + pct + '%"></div>' +
+            '</div>' +
+          '</div>';
         }).join('');
       }
 
       function updateJournalFilterButtons() {
-        document.querySelectorAll('#journalFilterGroup [data-filter]').forEach(function (btn) {
-          const active = (btn.getAttribute('data-filter') || 'all') === currentFilter;
+        document.querySelectorAll('#journalFilterGroup .journal-filter-btn').forEach(function (btn) {
+          const active = btn.getAttribute('data-filter') === currentFilter;
           btn.className = active
-            ? 'journal-filter-btn px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 ring-1 ring-teal-500/40 font-extrabold shadow-xs cursor-pointer'
-            : 'journal-filter-btn px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 font-semibold cursor-pointer';
+            ? 'journal-filter-btn px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs cursor-pointer'
+            : 'journal-filter-btn px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer';
         });
+      }
+
+      function getFilteredJournalTransactions() {
+        const query = ((document.getElementById('searchInput') && document.getElementById('searchInput').value) || '').toLowerCase().trim();
+        const dateFromVal = (document.getElementById('journalDateFrom') && document.getElementById('journalDateFrom').value) || '';
+        const dateToVal = (document.getElementById('journalDateTo') && document.getElementById('journalDateTo').value) || '';
+        const fromDateObj = dateFromVal ? new Date(dateFromVal + 'T00:00:00') : null;
+        const toDateObj = dateToVal ? new Date(dateToVal + 'T23:59:59') : null;
+        const todayPrefix = getTodayDatePrefix();
+
+        return appState.transactions.filter(function (t) {
+          if (currentFilter === 'today' && String(t.date || '').indexOf(todayPrefix) !== 0) return false;
+          if (currentFilter !== 'all' && currentFilter !== 'today' && t.type !== currentFilter) return false;
+          if (fromDateObj || toDateObj) {
+            const txDateObj = parseDateObjFromStr(t.date);
+            if (!txDateObj) return false;
+            if (fromDateObj && txDateObj < fromDateObj) return false;
+            if (toDateObj && txDateObj > toDateObj) return false;
+          }
+          if (!query) return true;
+          return [t.receiptNo, t.date, t.type, t.clientName, t.manager, t.destination, t.comment].join(' ').toLowerCase().indexOf(query) !== -1;
+        });
+      }
+
+      function exportFilteredJournalToCsv() {
+        const rows = getFilteredJournalTransactions();
+        if (!rows.length) {
+          showToast('Нет записей для экспорта', 'warning');
+          return;
+        }
+        const escCsv = function (val) {
+          const s = String(val === null || val === undefined ? '' : val).replace(/"/g, '""');
+          return '"' + s + '"';
+        };
+        const headers = ['Чек №', 'Дата', 'Операция', 'Компания', 'Сумма', 'Кошелёк', 'В тенге (₸)', 'Клиент / Инкассатор', 'Направление', 'Менеджер', 'Примечание'];
+        const lines = [headers.map(escCsv).join(';')];
+        rows.forEach(function (t) {
+          const comp = getCompanyById(t.companyId);
+          const kzt = Number(t.amountKzt) || calculateEquivalents(Number(t.amount) || 0, t.wallet || 'тг').amountKzt;
+          lines.push([
+            t.receiptNo || '',
+            t.date || '',
+            t.type || '',
+            comp ? comp.name : '',
+            t.amount || 0,
+            WALLET_NAMES[t.wallet] || t.wallet || '',
+            Math.round(kzt),
+            t.clientName || t.collector || '',
+            t.destination || '',
+            t.manager || t.collector || '',
+            t.comment || ''
+          ].map(escCsv).join(';'));
+        });
+        const csvContent = '\uFEFF' + lines.join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'journal-' + getTodayDatePrefix() + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Экспортировано записей: ' + rows.length);
       }
 
       function renderJournal() {
         const tbody = document.getElementById('journalTableBody');
         const emptyState = document.getElementById('emptyJournalState');
+        const summaryBar = document.getElementById('journalSummaryBar');
+        const resetBtn = document.getElementById('btnResetJournalDates');
         updateJournalFilterButtons();
         if (!tbody) return;
         const canManageTx = currentRole === 'rop' || currentRole === 'director';
-        const query = ((document.getElementById('searchInput') && document.getElementById('searchInput').value) || '').toLowerCase().trim();
-        const todayPrefix = getTodayDatePrefix();
-        const filtered = appState.transactions.filter(function (t) {
-          if (currentFilter === 'today' && String(t.date || '').indexOf(todayPrefix) !== 0) return false;
-          if (currentFilter !== 'all' && currentFilter !== 'today' && t.type !== currentFilter) return false;
-          if (!query) return true;
-          return [t.receiptNo, t.date, t.type, t.clientName, t.manager].join(' ').toLowerCase().indexOf(query) !== -1;
-        });
-        if (!filtered.length) { tbody.innerHTML = ''; if (emptyState) emptyState.classList.remove('hidden'); return; }
+        const dateFromVal = (document.getElementById('journalDateFrom') && document.getElementById('journalDateFrom').value) || '';
+        const dateToVal = (document.getElementById('journalDateTo') && document.getElementById('journalDateTo').value) || '';
+        if (resetBtn) resetBtn.classList.toggle('hidden', !dateFromVal && !dateToVal);
+        const filtered = getFilteredJournalTransactions();
+        if (!filtered.length) {
+          tbody.innerHTML = '';
+          if (emptyState) emptyState.classList.remove('hidden');
+          if (summaryBar) summaryBar.classList.add('hidden');
+          return;
+        }
         if (emptyState) emptyState.classList.add('hidden');
+        if (summaryBar) {
+          let sumIncome = 0;
+          let sumRefund = 0;
+          filtered.forEach(function (t) {
+            const kzt = Number(t.amountKzt) || calculateEquivalents(Number(t.amount) || 0, t.wallet || 'тг').amountKzt;
+            if (t.type === 'Оплата клиента') sumIncome += kzt;
+            else if (t.type === 'Возврат') sumRefund += kzt;
+          });
+          const net = sumIncome - sumRefund;
+          const elCnt = document.getElementById('jsumCount');
+          const elInc = document.getElementById('jsumIncome');
+          const elRef = document.getElementById('jsumRefund');
+          const elNet = document.getElementById('jsumNet');
+          if (elCnt) elCnt.textContent = String(filtered.length);
+          if (elInc) elInc.textContent = formatNum(sumIncome, 0) + ' ₸';
+          if (elRef) elRef.textContent = formatNum(sumRefund, 0) + ' ₸';
+          if (elNet) elNet.textContent = (net < 0 ? '−' : '') + formatNum(Math.abs(net), 0) + ' ₸';
+          summaryBar.classList.remove('hidden');
+        }
         tbody.innerHTML = filtered.map(function (t) {
           const comp = getCompanyById(t.companyId);
           const isMinus = t.type === 'Возврат' || t.type === 'Инкассация';
+          const refundedForPay = t.type === 'Оплата клиента' ? getRefundedAmountForReceipt(t.receiptNo, t.id) : 0;
+          const isFullyRefunded = t.type === 'Оплата клиента' && refundedForPay >= (Number(t.amount) || 0) - 0.005 && (Number(t.amount) || 0) > 0;
+          const typeBadge = isFullyRefunded
+            ? escapeHtml(t.type) + ' <span class="ml-1 px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-[10px] font-extrabold">Возвращено</span>'
+            : escapeHtml(t.type);
           const syncBadge = t.synced
             ? '<span title="Отправлено через no-cors (проверьте таблицу)" class="text-emerald-600 font-bold">✓*</span>'
             : '<span title="Не отправлено" class="text-amber-500 font-bold">⏳</span>';
@@ -1536,7 +1567,7 @@
             : '<span class="text-[11px] text-slate-400">Только РОП/Дир</span>';
           return '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50">' +
             '<td class="py-3 px-4"><div class="font-extrabold">' + (t.receiptNo ? '№ ' + t.receiptNo : '—') + '</div><div class="text-[11px] text-slate-400">' + escapeHtml(t.date) + '</div></td>' +
-            '<td class="py-3 px-4 text-xs font-bold">' + escapeHtml(t.type) + '</td>' +
+            '<td class="py-3 px-4 text-xs font-bold">' + typeBadge + '</td>' +
             '<td class="py-3 px-4 text-xs font-bold">' + escapeHtml(comp ? comp.name : '—') + '</td>' +
             '<td class="py-3 px-4 text-right font-black ' + (isMinus ? 'text-rose-600' : 'text-emerald-600') + '">' + (isMinus ? '−' : '+') + formatNum(t.amount) + ' ' + WALLET_NAMES[t.wallet] + '</td>' +
             '<td class="py-3 px-4 text-xs font-bold">' + escapeHtml(t.clientName || t.collector || '—') + '</td>' +
@@ -1558,53 +1589,115 @@
         tbody.querySelectorAll('[data-journal-delete]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             const id = btn.getAttribute('data-journal-delete');
-            askConfirm('Удаление записи', 'Удалить запись из журнала и откатить остаток в кассе?', function () {
+            askConfirm('Удалить запись?', 'Сумма операции будет откачена из кассы.', function () {
               deleteTransactionById(id);
             });
           });
         });
       }
 
+      function getRefundedAmountForReceipt(receiptNo, txId) {
+        const targetNo = receiptNo ? String(receiptNo) : '';
+        const targetId = txId ? String(txId) : '';
+        if (!targetNo && !targetId) return 0;
+        return appState.transactions.reduce(function (sum, t) {
+          if (t.type !== 'Возврат') return sum;
+          const matchByNo = targetNo && String(t.refundOfReceiptNo || '') === targetNo;
+          const matchById = targetId && String(t.refundOfTxId || '') === targetId;
+          if (matchByNo || matchById) {
+            return sum + (Number(t.amount) || 0);
+          }
+          return sum;
+        }, 0);
+      }
+
+      function populateRefundReceiptSelect(searchQuery) {
+        const sel = document.getElementById('refundLinkedReceipt');
+        const hint = document.getElementById('refundLinkedInfoHint');
+        const remHint = document.getElementById('refundRemainingHint');
+        if (!sel) return;
+        const q = String(searchQuery || '').toLowerCase().trim();
+        const payments = appState.transactions.filter(function (t) {
+          if (t.type !== 'Оплата клиента') return false;
+          if (!q) return true;
+          return [t.receiptNo, t.clientName, t.phone, t.manager, t.destination].join(' ').toLowerCase().indexOf(q) !== -1;
+        });
+        if (!payments.length) {
+          sel.innerHTML = '<option value="">— Оплат не найдено —</option>';
+          if (hint) hint.textContent = 'Выберите чек или введите сумму вручную';
+          if (remHint) remHint.textContent = '';
+          return;
+        }
+        sel.innerHTML = '<option value="">— Без привязки к чеку —</option>' + payments.map(function (t) {
+          const refunded = getRefundedAmountForReceipt(t.receiptNo, t.id);
+          const rem = Math.max(0, Number(((Number(t.amount) || 0) - refunded).toFixed(2)));
+          const statusLabel = (refunded > 0 || rem <= 0) ? ' [ВОЗВРАЩЕНО]' : (' (остаток: ' + formatNum(rem) + ')');
+          return '<option value="' + escapeHtml(t.id) + '">№ ' + escapeHtml(String(t.receiptNo || '—')) + ' • ' + escapeHtml(t.clientName || 'Клиент') + ' • ' + formatNum(t.amount) + ' ' + (WALLET_SYMBOLS[t.wallet] || '') + statusLabel + '</option>';
+        }).join('');
+        applySelectedRefundReceipt();
+      }
+
+      function applySelectedRefundReceipt() {
+        const sel = document.getElementById('refundLinkedReceipt');
+        const hint = document.getElementById('refundLinkedInfoHint');
+        const remHint = document.getElementById('refundRemainingHint');
+        if (!sel) return;
+        const tx = appState.transactions.find(function (t) { return t.id === sel.value; });
+        if (!tx) {
+          if (hint) hint.textContent = 'Данные подставятся автоматически';
+          if (remHint) remHint.textContent = '';
+          return;
+        }
+        const walletSel = document.getElementById('refundWallet');
+        const amtInp = document.getElementById('refundAmount');
+        const refunded = getRefundedAmountForReceipt(tx.receiptNo, tx.id);
+        const rem = Math.max(0, Number(((Number(tx.amount) || 0) - refunded).toFixed(2)));
+        if (walletSel && tx.wallet) walletSel.value = tx.wallet;
+        if (amtInp) amtInp.value = rem > 0 ? String(rem) : String(Number(tx.amount) || 0);
+        if (hint) hint.textContent = 'Чек №' + (tx.receiptNo || '—') + ' • ' + (tx.clientName || 'Клиент') + ' • ' + (tx.manager || '');
+        if (remHint) {
+          remHint.textContent = (refunded > 0 || rem <= 0)
+            ? '⚠ Возврат уже проведён по этому чеку — второй возврат сделать нельзя!'
+            : ('Возвращено: 0 • Доступно к возврату: ' + formatNum(rem) + ' ' + (WALLET_SYMBOLS[tx.wallet] || ''));
+        }
+      }
+
       function getTxBalanceDelta(tx) {
         if (!tx) return 0;
-        if (tx.type === 'Оплата клиента' || tx.type === 'Внесение в кассу') return Number(tx.amount) || 0;
-        if (tx.type === 'Инкассация') return -(Number(tx.amount) || 0);
-        if (tx.type === 'Возврат' && tx.paymentMethod !== 'Перевод') return -(Number(tx.amount) || 0);
-        return 0;
+        const amt = Number(tx.amount) || 0;
+        if (tx.type === 'Возврат' || tx.type === 'Инкассация') return -amt;
+        return amt;
       }
 
       function getTxSyncKey(tx) {
         if (!tx) return '';
-        return String(tx.receiptNo || tx.id || '') + '|' + String(tx.date || '') + '|' + String(Number(tx.amount) || 0);
+        const idStr = String(tx.receiptNo || tx.id || '').trim();
+        return idStr + '|' + normalizeDateStr(tx.date) + '|' + Number(tx.amount || 0) + '|' + String(tx.type || '').trim();
       }
 
-      async function notifyGoogleSheetDelete(txList) {
-        if (!appState.appsScriptUrl || !Array.isArray(txList) || !txList.length) return;
-        const isFullClear = txList.length >= 20 && appState.transactions.length === 0;
-        const items = txList.map(function (t) {
-          return {
-            id: t.receiptNo ? String(t.receiptNo) : String(t.id || ''),
-            date: String(t.date || ''),
-            amount: String(t.amount || 0),
-            type: String(t.type || '')
-          };
-        });
+      async function notifyGoogleSheetDelete(items) {
+        if (!appState.appsScriptUrl || !Array.isArray(items) || !items.length) return;
         try {
           await fetch(appState.appsScriptUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            cache: 'no-cache',
+            method: 'POST', mode: 'no-cors', cache: 'no-cache',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(
-              isFullClear
-                ? { action: 'clear_all' }
-                : { action: 'delete', id: items[0].id, date: items[0].date, amount: items[0].amount, type: items[0].type, items: items }
-            )
+            body: JSON.stringify({
+              action: 'delete',
+              items: items.map(function (tx) {
+                return {
+                  id: tx.receiptNo ? String(tx.receiptNo) : String(tx.id || ''),
+                  date: String(tx.date || ''),
+                  amount: String(tx.amount || 0),
+                  type: String(tx.type || '')
+                };
+              })
+            })
           });
         } catch (err) {
-          console.error(err);
+          console.error('Ошибка отправки delete в Google Таблицу:', err);
         }
       }
+
       function deleteTransactionById(txId) {
         const idx = appState.transactions.findIndex(function (x) { return x.id === txId; });
         if (idx === -1) return;
@@ -2217,88 +2310,148 @@
             (isHidden ? 'hidden ' : '') +
             (isActive ? 'font-bold bg-teal-600 text-white shadow-xs' : 'font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200');
         });
-        if (viewName === 'journal') { renderManagerReports(); renderJournal(); }
+        if (viewName === 'journal') {
+          renderManagerReports();
+          renderJournal();
+          syncJournalFromGoogleSheet(true, (document.getElementById('sheetSyncPeriod') && document.getElementById('sheetSyncPeriod').value) || 'all');
+        }
       }
 
-      async function sendTransactionToGoogleSheet(tx) {
-        if (!appState.appsScriptUrl) return false;
-        const comp = getCompanyById(tx.companyId);
-        const payload = {
-          id: tx.receiptNo ? String(tx.receiptNo) : tx.id,
-          date: tx.date, type: tx.type, amount: String(tx.amount),
-          wallet: WALLET_NAMES[tx.wallet] || tx.wallet,
-          currency: comp ? comp.name : '',
-          clientName: tx.clientName || '', phone: tx.phone || '',
-          destination: tx.destination || '', manager: tx.manager || '',
-          collector: tx.collector || '', comment: tx.comment || '',
-          amountKzt: String(tx.amountKzt || 0), amountUsd: String(tx.amountUsd || 0),
-          amountEur: String(tx.amountEur || 0), amountRub: String(tx.amountRub || 0)
-        };
+      function openRatesModal() {
+        document.getElementById('rateInputUsd').value = appState.rates['усд'] || 500;
+        document.getElementById('rateInputEur').value = appState.rates['евро'] || 540;
+        document.getElementById('rateInputRub').value = appState.rates['руб'] || 5.2;
+        document.getElementById('lockRateUsd').checked = Boolean(appState.manualRateLocks && appState.manualRateLocks['усд']);
+        document.getElementById('lockRateEur').checked = Boolean(appState.manualRateLocks && appState.manualRateLocks['евро']);
+        document.getElementById('lockRateRub').checked = Boolean(appState.manualRateLocks && appState.manualRateLocks['руб']);
+        const statusEl = document.getElementById('ratesAutoSyncStatus');
+        if (statusEl && appState.ratesUpdatedAt) {
+          statusEl.textContent = 'Обновлено: ' + appState.ratesUpdatedAt;
+        }
+        openModal('ratesModal');
+      }
+
+      async function fetchMarketRates(notify) {
         try {
-          await fetch(appState.appsScriptUrl, {
-            method: 'POST', mode: 'no-cors', cache: 'no-cache',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload)
-          });
-          tx.synced = true; saveState(); renderJournal();
-          return true;
-        } catch (err) { return false; }
-      }
-
-      function normalizeWalletCode(label) {
-        const s = String(label || '').toLowerCase();
-        if (s.indexOf('usd') !== -1 || s.indexOf('dollar') !== -1 || s.indexOf('усд') !== -1) return 'усд';
-        if (s.indexOf('eur') !== -1 || s.indexOf('евро') !== -1) return 'евро';
-        if (s.indexOf('rub') !== -1 || s.indexOf('руб') !== -1) return 'руб';
-        return 'тг';
+          const res = await fetch('https://open.er-api.com/v6/latest/KZT', { cache: 'no-cache' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (!data || !data.rates) throw new Error('Нет данных о курсах');
+          if (!appState.manualRateLocks) appState.manualRateLocks = { 'усд': false, 'евро': false, 'руб': false };
+          if (!appState.manualRateLocks['усд'] && data.rates.USD) {
+            appState.rates['усд'] = Number((1 / data.rates.USD).toFixed(2));
+          }
+          if (!appState.manualRateLocks['евро'] && data.rates.EUR) {
+            appState.rates['евро'] = Number((1 / data.rates.EUR).toFixed(2));
+          }
+          if (!appState.manualRateLocks['руб'] && data.rates.RUB) {
+            appState.rates['руб'] = Number((1 / data.rates.RUB).toFixed(2));
+          }
+          appState.ratesUpdatedAt = formatCurrentDateTime();
+          saveState();
+          renderCurrencyButtons();
+          renderSummaryCards();
+          const statusEl = document.getElementById('ratesAutoSyncStatus');
+          if (statusEl) statusEl.textContent = 'Обновлено: ' + appState.ratesUpdatedAt;
+          if (notify) showToast('Курсы валют обновлены');
+        } catch (err) {
+          if (notify) showToast('Не удалось обновить курсы валют', 'warning');
+        }
       }
 
       function parseSheetNumber(val) {
         if (typeof val === 'number') return isNaN(val) ? 0 : val;
-        const cleaned = String(val || '0').replace(/\s+/g, '').replace(',', '.');
-        const num = Number(cleaned);
+        const cleaned = String(val === null || val === undefined ? '0' : val)
+          .replace(/\s+/g, '')
+          .replace(',', '.');
+        const num = parseFloat(cleaned);
         return isNaN(num) ? 0 : num;
       }
 
-      async function syncJournalFromGoogleSheet(silent, period) {
-        if (!appState.appsScriptUrl) return;
-        const selectedPeriod = period || (document.getElementById('sheetSyncPeriod') && document.getElementById('sheetSyncPeriod').value) || 'month';
+      async function sendTransactionToGoogleSheet(tx) {
+        if (!appState.appsScriptUrl || !tx) return false;
         try {
-          if (!silent) showToast('Загружаю продажи из Google Таблицы...');
+          const payload = {
+            id: tx.receiptNo ? String(tx.receiptNo) : String(tx.id || ''),
+            date: String(tx.date || ''),
+            type: String(tx.type || ''),
+            amount: Number(tx.amount || 0),
+            wallet: String(tx.wallet || 'тг'),
+            currency: String(tx.currency || WALLET_NAMES[tx.wallet] || ''),
+            clientName: String(tx.clientName || ''),
+            phone: String(tx.phone || ''),
+            destination: String(tx.destination || ''),
+            manager: String(tx.manager || ''),
+            collector: String(tx.collector || ''),
+            comment: String(tx.comment || ''),
+            amountKzt: Number(tx.amountKzt || 0),
+            amountUsd: Number(tx.amountUsd || 0),
+            amountEur: Number(tx.amountEur || 0),
+            amountRub: Number(tx.amountRub || 0)
+          };
+          await fetch(appState.appsScriptUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            cache: 'no-cache',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          tx.synced = true;
+          saveState();
+          renderJournal();
+          return true;
+        } catch (err) {
+          console.error('Ошибка отправки в Google Таблицу:', err);
+          return false;
+        }
+      }
+
+      async function syncJournalFromGoogleSheet(silent, period) {
+        if (!appState.appsScriptUrl) {
+          if (!silent) showToast('Не указан URL Google Apps Script', 'warning');
+          return;
+        }
+        const selectedPeriod = period || 'all';
+        try {
           const res = await fetch(appState.appsScriptUrl, { method: 'GET', cache: 'no-cache' });
-          const data = await res.json();
-          if (!Array.isArray(data)) return;
-          let added = 0;
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const rows = await res.json();
+          if (!Array.isArray(rows)) throw new Error('Некорректный формат ответа');
+
+          const mapped = [];
           let maxReceiptNo = 0;
-          const existingKeys = new Set(appState.transactions.map(function (t) {
-            return String(t.receiptNo || t.id || '').trim() + '|' + normalizeDateStr(t.date) + '|' + Number(t.amount || 0) + '|' + String(t.type || '').trim();
-          }));
-          data.forEach(function (row) {
-            if (!row || row.type === 'Тест связи') return;
-            const dateStr = String(row.date || formatCurrentDateTime());
-            if (!isDateInPeriod(dateStr, selectedPeriod)) return;
-            const wallet = normalizeWalletCode(row.wallet);
-            const amount = parseSheetNumber(row.amount);
-            const idStr = String(row.id || ('GS-' + Date.now() + '-' + added)).trim();
-            const typeStr = String(row.type || 'Оплата клиента').trim();
-            const key = idStr + '|' + normalizeDateStr(dateStr) + '|' + amount + '|' + typeStr;
-            if (/^\d+$/.test(idStr)) {
-              const n = Number(idStr);
-              if (n > maxReceiptNo) maxReceiptNo = n;
-            }
-            if (existingKeys.has(key)) return;
-            existingKeys.add(key);
-            const eq = calculateEquivalents(amount, wallet);
-            appState.transactions.push({
-              id: idStr,
-              receiptNo: /^\d+$/.test(idStr) ? Number(idStr) : '',
-              date: dateStr,
-              type: String(row.type || 'Оплата клиента'),
-              amount: amount,
+
+          rows.forEach(function (row, idx) {
+            if (!row || typeof row !== 'object') return;
+            const amt = parseSheetNumber(row.amount);
+            const rawType = String(row.type || '').trim();
+            const rawDate = String(row.date || '').trim();
+            const rawId = String(row.id || '').trim();
+            const wallet = String(row.wallet || 'тг').trim() || 'тг';
+            const hasIdentity = Boolean(
+              String(row.clientName || '').trim() ||
+              String(row.manager || '').trim() ||
+              String(row.collector || '').trim() ||
+              String(row.comment || '').trim()
+            );
+            if (rawType === 'Тест связи') return;
+            if (amt <= 0 && !hasIdentity) return;
+
+            const isNumericReceipt = /^\d+$/.test(rawId);
+            const receiptNo = isNumericReceipt ? parseInt(rawId, 10) : '';
+            if (receiptNo && receiptNo > maxReceiptNo) maxReceiptNo = receiptNo;
+
+            const eq = calculateEquivalents(amt, wallet);
+            mapped.push({
+              id: isNumericReceipt ? ('SH-' + rawId + '-' + idx) : (rawId || ('SH-' + idx)),
+              receiptNo: receiptNo,
+              date: rawDate,
+              type: rawType || 'Оплата клиента',
+              amount: amt,
               wallet: wallet,
+              currency: String(row.currency || WALLET_NAMES[wallet] || wallet),
               paymentMethod: 'Наличные',
-              currency: WALLET_NAMES[wallet],
-              companyId: appState.companies[0].id,
+              companyId: appState.companies[0] ? appState.companies[0].id : 'comp-1',
               clientName: String(row.clientName || ''),
               phone: String(row.phone || ''),
               destination: String(row.destination || ''),
@@ -2311,54 +2464,48 @@
               amountRub: parseSheetNumber(row.amountRub) || eq.amountRub,
               synced: true
             });
-            added++;
           });
+
+          let usedPeriod = selectedPeriod;
+          let nextTransactions = mapped.filter(function (t) {
+            return isDateInPeriod(t.date, selectedPeriod);
+          });
+          if (selectedPeriod !== 'all' && !nextTransactions.length && mapped.length) {
+            nextTransactions = mapped.slice();
+            usedPeriod = 'all';
+          }
+
+          // Сортируем от новых к старым
+          nextTransactions.reverse();
+          appState.transactions = nextTransactions;
           if (maxReceiptNo > 0) {
             appState.nextReceiptNo = Math.max(Number(appState.nextReceiptNo) || 1, maxReceiptNo + 1);
           }
-          if (added > 0 || maxReceiptNo > 0) {
-            saveState();
-            renderAll();
+
+          // Пересчитываем остатки кошельков по загруженным данным, чтобы суммы совпадали на всех устройствах
+          if (usedPeriod === 'all') {
+            const recalcBalances = { 'тг': 0, 'усд': 0, 'евро': 0, 'руб': 0 };
+            nextTransactions.forEach(function (t) {
+              const w = t.wallet || 'тг';
+              if (recalcBalances[w] === undefined) recalcBalances[w] = 0;
+              recalcBalances[w] += getTxBalanceDelta(t);
+            });
+            Object.keys(recalcBalances).forEach(function (w) {
+              recalcBalances[w] = Math.max(0, Number(recalcBalances[w].toFixed(2)));
+            });
+            appState.balances = recalcBalances;
           }
-          if (!silent) showToast(added > 0 ? ('Загружено записей: ' + added) : 'Новых записей нет');
-        } catch (err) {
-          if (!silent) showToast('Не удалось загрузить из таблицы', 'warning');
-        }
-      }
 
-      function openRatesModal() {
-        document.getElementById('rateInputUsd').value = appState.rates['усд'] || 500;
-        document.getElementById('rateInputEur').value = appState.rates['евро'] || 540;
-        document.getElementById('rateInputRub').value = appState.rates['руб'] || 5.2;
-        document.getElementById('lockRateUsd').checked = Boolean(appState.manualRateLocks && appState.manualRateLocks['усд']);
-        document.getElementById('lockRateEur').checked = Boolean(appState.manualRateLocks && appState.manualRateLocks['евро']);
-        document.getElementById('lockRateRub').checked = Boolean(appState.manualRateLocks && appState.manualRateLocks['руб']);
-        const statusEl = document.getElementById('ratesAutoSyncStatus');
-        if (statusEl) {
-          statusEl.textContent = appState.ratesUpdatedAt
-            ? ('Обновлено: ' + appState.ratesUpdatedAt + ' • авто каждые 15 мин')
-            : 'Автообновление каждые 15 минут';
-        }
-        openModal('ratesModal');
-      }
-
-      async function fetchMarketRates(showMsg) {
-        try {
-          const res = await fetch('https://open.er-api.com/v6/latest/KZT', { cache: 'no-cache' });
-          const data = await res.json();
-          const r = data && data.rates;
-          if (!r || !r.USD || !r.EUR || !r.RUB) return;
-          const locks = appState.manualRateLocks || {};
-          if (!locks['усд']) appState.rates['усд'] = Number((1 / r.USD).toFixed(2));
-          if (!locks['евро']) appState.rates['евро'] = Number((1 / r.EUR).toFixed(2));
-          if (!locks['руб']) appState.rates['руб'] = Number((1 / r.RUB).toFixed(2));
-          appState.ratesUpdatedAt = formatCurrentDateTime();
           saveState();
-          renderCurrencyButtons();
-          renderSummaryCards();
-          if (showMsg) showToast('Курсы обновлены (' + appState.ratesUpdatedAt + ')');
+          renderAll();
+          if (!silent) {
+            const msg = usedPeriod !== selectedPeriod
+              ? ('За выбранный период пусто — загружены все записи: ' + nextTransactions.length)
+              : ('Синхронизировано с таблицей: ' + nextTransactions.length + ' записей');
+            showToast(msg);
+          }
         } catch (err) {
-          if (showMsg) showToast('Не удалось получить курсы с сервера', 'warning');
+          if (!silent) showToast('Не удалось загрузить из таблицы: ' + (err && err.message ? err.message : 'ошибка сети / CORS'), 'warning');
         }
       }
 
@@ -2424,6 +2571,16 @@
           openPaymentModal(Math.round(amt * (appState.rates[cur] || 1)), 'тг');
         });
         on('searchInput', 'input', renderJournal);
+        on('journalDateFrom', 'change', renderJournal);
+        on('journalDateTo', 'change', renderJournal);
+        on('btnResetJournalDates', 'click', function () {
+          const fromEl = document.getElementById('journalDateFrom');
+          const toEl = document.getElementById('journalDateTo');
+          if (fromEl) fromEl.value = '';
+          if (toEl) toEl.value = '';
+          renderJournal();
+        });
+        on('btnExportJournalCsv', 'click', exportFilteredJournalToCsv);
         on('editTxForm', 'submit', function (e) {
           e.preventDefault();
           const txId = document.getElementById('editTxId').value;
@@ -2462,10 +2619,14 @@
           saveState();
           renderAll();
           closeModal('editTxModal');
-          showToast('Запись обновлена (помечена как несинхронизированная: ⏳)');
+          showToast('Запись обновлена, синхронизирую с Google Таблицей...');
+          (async function () {
+            await notifyGoogleSheetDelete([Object.assign({}, tx, { wallet: oldWallet, amount: Math.abs(oldDelta) })]);
+            await sendTransactionToGoogleSheet(tx);
+          })();
         });
         on('btnLoadJournalFromSheet', 'click', function () {
-          const p = (document.getElementById('sheetSyncPeriod') && document.getElementById('sheetSyncPeriod').value) || 'month';
+          const p = (document.getElementById('sheetSyncPeriod') && document.getElementById('sheetSyncPeriod').value) || 'all';
           syncJournalFromGoogleSheet(false, p);
         });
         document.querySelectorAll('#journalFilterGroup [data-filter]').forEach(function (btn) {
@@ -2544,6 +2705,31 @@
           appState.balances['руб'] = parseFloat(document.getElementById('editBalRub').value) || 0;
           appState.nextReceiptNo = parseInt(document.getElementById('editNextReceiptNo').value, 10) || 1;
           saveState(); renderAll(); showToast('Остатки и № чека сохранены');
+        });
+        on('btnClearLocalJournal', 'click', function () {
+          askConfirm(
+            'Очистить локальный журнал?',
+            'Все записи из журнала этого браузера будут удалены, и в Google Таблицу будет отправлена команда очистки (clear_all).',
+            async function () {
+              appState.transactions = [];
+              appState.deletedTxIds = [];
+              appState.deletedTxKeys = [];
+              saveState();
+              renderAll();
+              if (appState.appsScriptUrl) {
+                try {
+                  await fetch(appState.appsScriptUrl, {
+                    method: 'POST', mode: 'no-cors', cache: 'no-cache',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'clear_all' })
+                  });
+                } catch (err) {
+                  console.error('Ошибка отправки clear_all в Google Таблицу:', err);
+                }
+              }
+              showToast('Журнал очищен, команда отправлена в Google Таблицу');
+            }
+          );
         });
         let pinShown = false;
         on('btnToggleRevealPin', 'click', function () {
@@ -2639,6 +2825,109 @@
         });
 
         on('btnRopOpenRefund', 'click', openRefundModal);
+        on('btnRopOpenDepositReq', 'click', function () { openDepositModal(true); });
+        on('btnDirectorDirectDeposit', 'click', function () { openDepositModal(false); });
+        on('depositForm', 'submit', async function (e) {
+          e.preventDefault();
+          const wallet = document.getElementById('depositWallet').value || 'тг';
+          const amount = parseFloat(document.getElementById('depositAmount').value) || 0;
+          const comment = (document.getElementById('depositComment').value || '').trim();
+          if (!amount || amount <= 0) return;
+
+          if (currentRole === 'rop') {
+            appState.pendingDeposits.unshift({
+              id: 'REQ-' + Date.now(),
+              wallet: wallet,
+              amount: amount,
+              comment: comment,
+              companyId: appState.companies[0].id,
+              date: formatCurrentDateTime()
+            });
+            saveState();
+            renderPendingDeposits();
+            closeModal('depositModal');
+            showToast('Запрос на внесение отправлен Директору');
+            return;
+          }
+
+          const eq = calculateEquivalents(amount, wallet);
+          const tx = {
+            id: 'DEP-' + Date.now(),
+            receiptNo: '',
+            date: formatCurrentDateTime(),
+            type: 'Внесение в кассу',
+            amount: amount,
+            wallet: wallet,
+            paymentMethod: 'Наличные',
+            currency: WALLET_NAMES[wallet],
+            companyId: appState.companies[0].id,
+            clientName: 'Внесение в кассу',
+            phone: '',
+            destination: '',
+            manager: 'Директор',
+            collector: '',
+            comment: comment,
+            amountKzt: eq.amountKzt,
+            amountUsd: eq.amountUsd,
+            amountEur: eq.amountEur,
+            amountRub: eq.amountRub,
+            synced: false
+          };
+          appState.balances[wallet] = Number(((appState.balances[wallet] || 0) + amount).toFixed(2));
+          appState.transactions.unshift(tx);
+          saveState();
+          renderAll();
+          closeModal('depositModal');
+          showToast('Внесено в кассу: +' + formatNum(amount) + ' ' + WALLET_NAMES[wallet]);
+          await sendTransactionToGoogleSheet(tx);
+        });
+
+        function verifyIncassoPin() {
+          const pinInp = document.getElementById('incassoPinInput');
+          const errMsg = document.getElementById('pinErrorMsg');
+          const stepAuth = document.getElementById('incassoStepAuth');
+          const stepForm = document.getElementById('incassoStepForm');
+          const entered = (pinInp && pinInp.value || '').trim();
+          if (entered === String(appState.incassoPin || '1234')) {
+            if (errMsg) errMsg.classList.add('hidden');
+            if (stepAuth) stepAuth.classList.add('hidden');
+            if (stepForm) stepForm.classList.remove('hidden');
+            updateIncassoAvailable();
+          } else {
+            if (errMsg) errMsg.classList.remove('hidden');
+            if (pinInp) pinInp.value = '';
+          }
+        }
+        document.querySelectorAll('#pinKeypad [data-pin]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const pinInp = document.getElementById('incassoPinInput');
+            const errMsg = document.getElementById('pinErrorMsg');
+            if (!pinInp) return;
+            if (pinInp.value.length < 8) pinInp.value += btn.getAttribute('data-pin');
+            if (errMsg) errMsg.classList.add('hidden');
+          });
+        });
+        on('btnClearIncassoPin', 'click', function () {
+          const pinInp = document.getElementById('incassoPinInput');
+          const errMsg = document.getElementById('pinErrorMsg');
+          if (pinInp) pinInp.value = '';
+          if (errMsg) errMsg.classList.add('hidden');
+        });
+        on('btnVerifyIncassoPin', 'click', verifyIncassoPin);
+        on('incassoPinInput', 'keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); verifyIncassoPin(); }
+        });
+        on('incassoWallet', 'change', updateIncassoAvailable);
+        on('btnFillHalfWallet', 'click', function () {
+          const w = document.getElementById('incassoWallet').value || 'тг';
+          document.getElementById('incassoAmount').value = Number(((appState.balances[w] || 0) * 0.5).toFixed(2));
+        });
+        on('btnFillFullWallet', 'click', function () {
+          const w = document.getElementById('incassoWallet').value || 'тг';
+          document.getElementById('incassoAmount').value = Number((appState.balances[w] || 0).toFixed(2));
+        });
+        on('btnCancelIncassoBack', 'click', resetIncassoAuthScreen);
+
         on('refundReceiptSearchInput', 'input', function () { populateRefundReceiptSelect(this.value); });
         on('refundLinkedReceipt', 'change', applySelectedRefundReceipt);
         document.querySelectorAll('[data-pick-refund-method]').forEach(function (btn) {
@@ -2660,12 +2949,11 @@
           const amount = parseFloat(document.getElementById('refundAmount').value) || 0;
           const method = document.getElementById('refundMethod').value || 'Наличные';
           const comment = document.getElementById('refundComment').value.trim();
-          if (!amount || amount <= 0) return;
-          if (origTx && origTx.receiptNo) {
-            const refunded = getRefundedAmountForReceipt(origTx.receiptNo);
+          if (origTx) {
+            const refunded = getRefundedAmountForReceipt(origTx.receiptNo, origTx.id);
             const remaining = Math.max(0, Number(((Number(origTx.amount) || 0) - refunded).toFixed(2)));
-            if (remaining <= 0) {
-              showToast('По чеку №' + origTx.receiptNo + ' уже выполнен полный возврат', 'error');
+            if (refunded > 0 || remaining <= 0) {
+              showToast('Возврат нельзя оформить: по этому чеку возврат уже проведён!', 'error');
               return;
             }
             if (amount > remaining + 0.005) {
@@ -2673,7 +2961,7 @@
               return;
             }
           }
-          if (method === 'Наличные' && amount > (appState.balances[wallet] || 0)) {
+          if (amount > (appState.balances[wallet] || 0)) {
             showToast('Недостаточно средств в кассе (' + WALLET_NAMES[wallet] + ': ' + formatNum(appState.balances[wallet] || 0) + ' ' + WALLET_SYMBOLS[wallet] + '). Минус запрещён!', 'error');
             return;
           }
@@ -2684,6 +2972,7 @@
             currency: WALLET_NAMES[wallet],
             companyId: origTx ? origTx.companyId : appState.companies[0].id,
             refundOfReceiptNo: origTx ? (origTx.receiptNo || '') : '',
+            refundOfTxId: origTx ? (origTx.id || '') : '',
             clientName: origTx ? origTx.clientName : 'Клиент',
             phone: origTx ? (origTx.phone || '') : '',
             destination: origTx ? (origTx.destination || '') : '',
@@ -2692,90 +2981,19 @@
             amountKzt: eq.amountKzt, amountUsd: eq.amountUsd, amountEur: eq.amountEur, amountRub: eq.amountRub, synced: false
           };
           appState.nextReceiptNo = (appState.nextReceiptNo || 1) + 1;
-          if (method === 'Наличные') {
-            appState.balances[wallet] = Number(((appState.balances[wallet] || 0) - amount).toFixed(2));
-          }
+          appState.balances[wallet] = Number(((appState.balances[wallet] || 0) - amount).toFixed(2));
           appState.transactions.unshift(tx);
           saveState(); renderAll(); closeModal('refundModal');
-          showToast('Возврат проведён');
+          showToast('Возврат проведён, сумма в кассе обновлена');
           openReceiptModal(tx);
           await sendTransactionToGoogleSheet(tx);
         });
-
-        on('btnRopOpenDepositReq', 'click', function () { openDepositModal(true); });
-        on('btnDirectorDirectDeposit', 'click', function () { openDepositModal(false); });
-        on('depositForm', 'submit', async function (e) {
-          e.preventDefault();
-          const wallet = document.getElementById('depositWallet').value || 'тг';
-          const amount = parseFloat(document.getElementById('depositAmount').value) || 0;
-          const comment = document.getElementById('depositComment').value.trim();
-          if (!amount || amount <= 0) return;
-          if (currentRole === 'rop') {
-            appState.pendingDeposits.push({
-              id: 'REQ-' + Date.now(), date: formatCurrentDateTime(),
-              wallet: wallet, amount: amount, comment: comment,
-              companyId: appState.companies[0].id
-            });
-            saveState(); closeModal('depositModal');
-            showToast('Запрос на внесение отправлен Директору');
-            return;
-          }
-          const eq = calculateEquivalents(amount, wallet);
-          const tx = {
-            id: 'DEP-' + Date.now(), receiptNo: '', date: formatCurrentDateTime(),
-            type: 'Внесение в кассу', amount: amount, wallet: wallet, paymentMethod: 'Наличные',
-            currency: WALLET_NAMES[wallet], companyId: appState.companies[0].id,
-            clientName: 'Внесение в кассу', phone: '', destination: '', manager: 'Директор', collector: '', comment: comment,
-            amountKzt: eq.amountKzt, amountUsd: eq.amountUsd, amountEur: eq.amountEur, amountRub: eq.amountRub, synced: false
-          };
-          appState.balances[wallet] = Number(((appState.balances[wallet] || 0) + amount).toFixed(2));
-          appState.transactions.unshift(tx);
-          saveState(); renderAll(); closeModal('depositModal');
-          showToast('Внесено +' + formatNum(amount) + ' ' + WALLET_NAMES[wallet]);
-          await sendTransactionToGoogleSheet(tx);
-        });
-
-        on('btnClearLocalJournal', 'click', function () {
-          askConfirm('Очистка журнала', 'Очистить весь локальный журнал операций и скрыть загруженные строки из таблицы?', function () {
-            const removed = appState.transactions.slice();
-            appState.deletedTxIds = Array.from(new Set((appState.deletedTxIds || []).concat(removed.map(function (t) { return String(t.id || ''); }).filter(Boolean), removed.map(function (t) { return t.receiptNo ? String(t.receiptNo) : ''; }).filter(Boolean))));
-            appState.deletedTxKeys = Array.from(new Set((appState.deletedTxKeys || []).concat(removed.map(getTxSyncKey).filter(Boolean))));
-            appState.transactions = [];
-            saveState();
-            renderAll();
-            showToast('Локальный журнал очищен');
-            notifyGoogleSheetDelete(removed);
-          });
-        });
-
-        document.querySelectorAll('#pinKeypad [data-pin]').forEach(function (b) {
-          b.addEventListener('click', function () {
-            const inp = document.getElementById('incassoPinInput');
-            if (inp && inp.value.length < 8) inp.value += b.getAttribute('data-pin');
-          });
-        });
-        on('btnClearIncassoPin', 'click', function () { document.getElementById('incassoPinInput').value = ''; });
-        on('btnVerifyIncassoPin', 'click', function () {
-          const val = document.getElementById('incassoPinInput').value;
-          if (val === appState.incassoPin) {
-            document.getElementById('pinErrorMsg').classList.add('hidden');
-            document.getElementById('incassoStepAuth').classList.add('hidden');
-            document.getElementById('incassoStepForm').classList.remove('hidden');
-            populateAllSelects();
-          } else {
-            document.getElementById('pinErrorMsg').classList.remove('hidden');
-          }
-        });
-        on('incassoWallet', 'change', updateIncassoAvailable);
-        on('btnFillHalfWallet', 'click', function () { const w = document.getElementById('incassoWallet').value; document.getElementById('incassoAmount').value = ((appState.balances[w] || 0) / 2).toFixed(2); });
-        on('btnFillFullWallet', 'click', function () { const w = document.getElementById('incassoWallet').value; document.getElementById('incassoAmount').value = (appState.balances[w] || 0); });
-        on('btnCancelIncassoBack', 'click', resetIncassoAuthScreen);
         on('incassoStepForm', 'submit', async function (e) {
           e.preventDefault();
-          const wallet = document.getElementById('incassoWallet').value;
+          const wallet = document.getElementById('incassoWallet').value || 'тг';
           const amount = parseFloat(document.getElementById('incassoAmount').value) || 0;
           const collector = document.getElementById('incassoCollector').value || 'Директор';
-          const comment = document.getElementById('incassoComment').value.trim();
+          const comment = (document.getElementById('incassoComment').value || '').trim();
           if (!amount || amount <= 0) return;
           if (amount > (appState.balances[wallet] || 0)) {
             showToast('Недостаточно средств в кассе (' + WALLET_NAMES[wallet] + ': ' + formatNum(appState.balances[wallet] || 0) + ' ' + WALLET_SYMBOLS[wallet] + '). Минус запрещён!', 'error');
@@ -2786,22 +3004,25 @@
             id: 'INC-' + Date.now(), receiptNo: '', date: formatCurrentDateTime(),
             type: 'Инкассация', amount: amount, wallet: wallet, paymentMethod: 'Наличные',
             currency: WALLET_NAMES[wallet], companyId: appState.companies[0].id,
-            clientName: '', phone: '', destination: '', manager: 'Директор', collector: collector, comment: comment,
+            clientName: '', phone: '', destination: '',
+            manager: 'Директор', collector: collector, comment: comment,
             amountKzt: eq.amountKzt, amountUsd: eq.amountUsd, amountEur: eq.amountEur, amountRub: eq.amountRub, synced: false
           };
           appState.balances[wallet] = Number(((appState.balances[wallet] || 0) - amount).toFixed(2));
           appState.transactions.unshift(tx);
-          saveState(); renderAll(); document.getElementById('incassoStepForm').reset();
-          showToast('Инкассация проведена');
+          saveState(); renderAll(); resetIncassoAuthScreen();
+          showToast('Инкассация проведена: −' + formatNum(amount) + ' ' + WALLET_NAMES[wallet]);
           await sendTransactionToGoogleSheet(tx);
-        });
-
-        document.querySelectorAll('.rc-lang-btn').forEach(function (btn) {
-          btn.addEventListener('click', function () { receiptLang = btn.getAttribute('data-receipt-lang') || 'ru'; renderActiveReceiptCards(); });
         });
         on('btnPrintReceipts', 'click', function () { window.print(); });
         on('btnDownloadReceiptPng', 'click', downloadReceiptPng);
         on('btnShareReceiptFile', 'click', shareReceiptAsFile);
+        document.querySelectorAll('#receiptLangSwitcher .rc-lang-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            receiptLang = btn.getAttribute('data-receipt-lang') || 'ru';
+            renderActiveReceiptCards();
+          });
+        });
         document.querySelectorAll('[data-close-modal]').forEach(function (b) { b.addEventListener('click', function () { closeModal(b.getAttribute('data-close-modal')); }); });
         ['paymentModal', 'receiptModal', 'ropLoginModal', 'directorLoginModal', 'refundModal', 'depositModal', 'managersModal', 'quickCompanyModal', 'ratesModal', 'directorSettingsModal', 'shiftReportModal', 'editTxModal'].forEach(function (modalId) {
           const modalEl = document.getElementById(modalId);
@@ -2826,9 +3047,15 @@
         bindEvents();
         updateRoleUI();
         renderAll();
-        syncJournalFromGoogleSheet(true, 'month');
+        syncJournalFromGoogleSheet(true, 'all');
         fetchMarketRates(false);
         setInterval(function () { fetchMarketRates(false); }, 15 * 60 * 1000);
+        // Автоматическая фоновая синхронизация журнала каждые 30 секунд (когда вкладка активна)
+        setInterval(function () {
+          if (document.visibilityState === 'visible') {
+            syncJournalFromGoogleSheet(true, 'all');
+          }
+        }, 30 * 1000);
       });
     })();
   </script>
